@@ -19,6 +19,25 @@ data/output/*
 spark-warehouse/
 metastore_db/
 derby.log
+benchmark-*.log
+member2-*.log
+
+# Superseded local Member 2 benchmark (preserved on disk, not team deliverables).
+/benchmark.py
+/BENCHMARK.md
+/src/benchmark_lsh.py
+/tests/test_benchmark.py
+/requirements-benchmark.lock.txt
+/requirements-benchmark.txt
+
+# Generated local acceptance-test evidence; keep the validation scripts.
+/reports/member2_fixture_validation.json
+/reports/member2_notebook_validation.json
+/reports/member2_repository_validation.json
+
+# Keep lsh_core, member2_workflow, member2_checks, notebook tooling and tests.
+# benchmark_runtime.py is still used actively by the repository CLI.
+artifacts/
 reports/figures/*.png
 reports/figures/*.pdf
 !reports/figures/.gitkeep

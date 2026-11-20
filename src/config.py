@@ -15,9 +15,9 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 class PipelineConfig:
     """Knobs for ingestion, LSH, and evaluation.
 
-    Spark's ``approxSimilarityJoin`` threshold is a *distance*, not a
-    similarity. For Jaccard, distance = 1 - similarity. Member 2 converts
-    ``similarity_threshold`` before calling Spark.
+    Custom banding uses K = bands * rows_per_band Spark MinHash values.
+    Pair verification includes exact Jaccard similarity >= similarity_threshold.
+    Spark k-NN uses distance = 1 - similarity and has no threshold cutoff.
     """
 
     app_name: str = "distributed-lsh"
@@ -27,21 +27,23 @@ class PipelineConfig:
     id_column: str = "id"
     text_column: str = "text"
     processed_dir: Path = PROJECT_ROOT / "data" / "processed"
+    features_path: Path | None = None
     output_dir: Path = PROJECT_ROOT / "data" / "output"
     figures_dir: Path = PROJECT_ROOT / "reports" / "figures"
 
-    driver_memory: str = "4g"  # local mode: the driver is the only executor
-    min_chars: int = 0  # arXiv run uses 100; the short sample questions need 0
+    driver_memory: str = "4g"
+    min_chars: int = 0
     drop_exact_duplicates: bool = True
-    inject_frac: float = 0.01  # share of rows cloned as synthetic near-duplicates
-    max_dup_drop_rate: float = 0.30  # each clone drops uniform [0, this) of its words
+    inject_frac: float = 0.01
+    max_dup_drop_rate: float = 0.30
 
-    shingle_size: int = 3  # word shingles
+    shingle_size: int = 3
     num_features: int = 1 << 18
     vectorizer: str = "hashing_tf"  # hashing_tf | count_vectorizer
 
-    num_hash_tables: int = 5  # bands b; Spark uses b * r tables to generate signatures for custom banding
-    rows_per_band: int = 2  # rows r in the AND construction; K = b * r
+    lsh_family: str = "minhash"  # MinHash/Jaccard only
+    bands: int = 5
+    rows_per_band: int = 4
     band_grid: tuple[int, ...] = (5, 10, 20)
     row_grid: tuple[int, ...] = (2, 3, 4)
     similarity_threshold: float = 0.8
@@ -49,5 +51,20 @@ class PipelineConfig:
     query_id: str = "1"
 
     ground_truth_sample_size: int = 200
-    seed: int = 36
+    seed: int = 42
     shuffle_partitions: int = 8
+    lsh_timeout_seconds: int = 45 * 60
+    max_bucket_pair_occurrences: int = 50_000_000
+
+    @property
+    def signature_length(self) -> int:
+        return self.bands * self.rows_per_band
+
+    @property
+    def num_hash_tables(self) -> int:
+        """Legacy alias for bands. Spark receives signature_length instead."""
+        return self.bands
+
+    @num_hash_tables.setter
+    def num_hash_tables(self, value: int) -> None:
+        self.bands = value

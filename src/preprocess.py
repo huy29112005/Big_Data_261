@@ -180,5 +180,8 @@ def run_preprocess(spark: SparkSession, config: PipelineConfig) -> str:
 
 def read_feature_matrix(spark: SparkSession, config: PipelineConfig) -> DataFrame:
     """Read the Parquet matrix produced by ``run_preprocess``."""
-    path = str(config.processed_dir / "features")
-    return spark.read.parquet(path)
+    path = config.features_path or config.processed_dir / "features"
+    files = sorted(path.glob('*.parquet')) if path.is_dir() else [path]
+    if not files:
+        raise ValueError(f'No Parquet files in {path}')
+    return spark.read.parquet(*[str(p.resolve()) for p in files])

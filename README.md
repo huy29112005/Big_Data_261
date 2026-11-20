@@ -2,6 +2,14 @@
 
 Spark pipeline for near-duplicate search. Unfinished work is marked `TODO(Member N)` in the owning module.
 
+**Member 2 Kaggle delivery:** upload `notebooks/02_lsh_experiments.ipynb` and follow
+`MEMBER2_KAGGLE.md`. The notebook includes the engine, five-strategy subset
+benchmark, full-subset exact ground truth, k-NN, and an explicitly enabled full run.
+Repository and notebook both use PySpark 4.0.4. Install `requirements.txt`.
+`src/lsh_engine.py` exposes the shared algorithms in `src/lsh_core.py` and runs
+the processed-feature CLI; the notebook embeds the same core implementation.
+
+
 ## Project Overview
 
 This project implements a distributed near-duplicate search pipeline using Apache Spark and Locality-Sensitive Hashing (LSH). The goal is to efficiently identify similar or near-duplicate text documents without comparing every possible pair exactly.
@@ -49,7 +57,7 @@ The project also evaluates different LSH configurations by varying the number of
 
    * File: `src/lsh_engine.py`
    * Choose `b` and `r` such that `K = b * r`
-   * Use MinHash signatures for custom Jaccard banding, and use Spark MinHash for the baseline join and k-NN
+   * Use MinHash signatures for custom Jaccard banding, and Spark MinHash for OR-based k-NN
    * Perform similarity join
    * Perform k-NN search
 

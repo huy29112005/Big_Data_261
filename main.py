@@ -29,17 +29,29 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Which stage to run",
     )
     parser.add_argument("--input", type=Path, help="Raw CSV or JSON corpus")
+    parser.add_argument("--features", type=Path, help="Existing feature Parquet file or directory")
+    parser.add_argument("--output", type=Path, help="LSH output directory")
     parser.add_argument("--master", help="Spark master URL, default local[*]")
     parser.add_argument("--threshold", type=float, help="Jaccard similarity threshold")
-    parser.add_argument("--bands", type=int, help="OR bands b")
+    parser.add_argument("--bands", type=int, help="Custom bands b; Spark signature length is bands * rows")
     parser.add_argument("--rows", type=int, help="AND rows r inside a band")
     parser.add_argument("--k", type=int, help="Neighbors for approxNearestNeighbors")
     parser.add_argument("--query-id", help="Document id to probe")
+    parser.add_argument("--seed", type=int, help="MinHash random seed")
+    parser.add_argument(
+        "--family",
+        choices=("minhash",),
+        help="LSH family",
+    )
     return parser.parse_args(argv)
 
 
 def config_from_args(args: argparse.Namespace) -> PipelineConfig:
     config = PipelineConfig()
+    if args.features:
+        config.features_path = args.features.resolve()
+    if args.output:
+        config.output_dir = args.output.resolve()
     if args.input:
         config.input_path = args.input if args.input.is_absolute() else PROJECT_ROOT / args.input
     if args.master:
@@ -54,6 +66,10 @@ def config_from_args(args: argparse.Namespace) -> PipelineConfig:
         config.neighbors_k = args.k
     if args.query_id:
         config.query_id = args.query_id
+    if args.seed is not None:
+        config.seed = args.seed
+    if args.family:
+        config.lsh_family = args.family
     config.processed_dir.mkdir(parents=True, exist_ok=True)
     config.output_dir.mkdir(parents=True, exist_ok=True)
     config.figures_dir.mkdir(parents=True, exist_ok=True)
@@ -67,11 +83,13 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parse_args(argv)
     config = config_from_args(args)
+    from src.benchmark_runtime import configure_runtime
+    configure_runtime()
     spark = build_spark_session(config)
     spark.sparkContext.setLogLevel("WARN")
 
     def features():
-        path = config.processed_dir / "features"
+        path = config.features_path or config.processed_dir / "features"
         if not path.exists():
             raise SystemExit("Feature Parquet is missing. Run --stage preprocess first.")
         return read_feature_matrix(spark, config)
@@ -110,6 +128,8 @@ def main(argv: list[str] | None = None) -> int:
     except NotImplementedError as exc:
         print(f"\nBlocked: {exc}", file=sys.stderr)
         return 2
+    finally:
+        spark.stop()
     return 0
 
 
